@@ -64,7 +64,7 @@ async def _run(host: str) -> dict:
         "summary": _summary(checks),
         "checks": checks,
         "links": {
-            "domain_health": config.CONFIG.domain_health_url + data["apex"],
+            "domain_health": config.CONFIG.domain_health_url,
             "help": config.CONFIG.help_url,
         },
         "tool_version": VERSION,

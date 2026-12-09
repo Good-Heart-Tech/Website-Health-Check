@@ -33,7 +33,7 @@ class Config:
     dns_servers: tuple[str, ...] = ("1.1.1.1", "8.8.8.8")
     # Hosts this tool refuses to scan (its own hostnames).
     deny_hosts: tuple[str, ...] = ("webcheck.nonprofittools.org",)
-    domain_health_url: str = "https://dnschecking.org/?domain="
+    domain_health_url: str = "https://nonprofittools.org/?tool=dns"
     help_url: str = "https://goodhearttech.org/contact"
     # Shared fetcher settings (app/net/safe_fetch.py).
     concurrency_global: int = 20
@@ -59,7 +59,7 @@ def load() -> Config:
         api_tokens=_list("API_TOKENS"),
         dns_servers=_list("DNS_SERVERS", "1.1.1.1,8.8.8.8"),
         deny_hosts=tuple(h.lower() for h in _list("DENY_HOSTS", "webcheck.nonprofittools.org")),
-        domain_health_url=os.getenv("DOMAIN_HEALTH_URL", "https://dnschecking.org/?domain="),
+        domain_health_url=os.getenv("DOMAIN_HEALTH_URL", "https://nonprofittools.org/?tool=dns"),
         help_url=os.getenv("HELP_URL", "https://goodhearttech.org/contact"),
         allow_private_targets=allow_private,
         log_format=os.getenv("LOG_FORMAT", "text"),

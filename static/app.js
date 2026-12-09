@@ -13,7 +13,7 @@ const STATUS = {
 };
 const ORDER = { urgent: 0, warning: 1, unknown: 2, info: 3, good: 4 };
 
-let cfg = { version: "", turnstile_site_key: "", domain_health_url: "https://dnschecking.org/?domain=", help_url: "" };
+let cfg = { version: "", turnstile_site_key: "", domain_health_url: "https://nonprofittools.org/?tool=dns", help_url: "" };
 let turnstileToken = "";
 let widgetId = null;
 let pendingDomain = null;
@@ -118,7 +118,7 @@ function setBusy(busy) {
 }
 
 function updateDomainHealthLink(domain) {
-  $("dh-link").href = domain ? cfg.domain_health_url + encodeURIComponent(domain) : "https://dnschecking.org/";
+  $("dh-link").href = cfg.domain_health_url;  // a tab in the Nonprofit Tools Hub; it has no domain parameter
 }
 
 async function scan(domain) {
@@ -191,9 +191,10 @@ function card(check) {
   if (check.status !== "good") node.append(el("p", { class: "check-why", text: check.why }));
   const link = check.fix || (check.status === "good" ? null : check.learn_more);
   if (link) {
-    node.append(el("a", { class: "btn btn-soft", href: link.url, target: "_blank", rel: "noopener" },
-      icon(link.url.includes("dnschecking.org") ? "envelope-open-text" : link.url.includes("/contact") ? "life-ring" : "book-open"),
-      " " + link.label, el("span", { class: "sr-only", text: " (opens in a new tab)" })));
+    const inHub = link.url === cfg.domain_health_url;  // switch the Hub tab instead of opening a new one
+    node.append(el("a", { class: "btn btn-soft", href: link.url, target: inHub ? "_top" : "_blank", rel: "noopener" },
+      icon(inHub ? "envelope-open-text" : link.url.includes("/contact") ? "life-ring" : "book-open"),
+      " " + link.label, inHub ? null : el("span", { class: "sr-only", text: " (opens in a new tab)" })));
   }
   const entries = Object.entries(check.details || {});
   if (entries.length) {

@@ -52,7 +52,7 @@ CHECKS = {
 def fix_link(key: str, domain: str) -> dict:
     if key == "domain_health":
         return {"label": "Check email deliverability and domain health",
-                "url": config.CONFIG.domain_health_url + domain}
+                "url": config.CONFIG.domain_health_url}
     if key == "help":
         return {"label": "Get free help from Good Heart Tech", "url": config.CONFIG.help_url}
     labels = {"privacy": "Create a free privacy policy", "wordpress": "Read our WordPress tips"}

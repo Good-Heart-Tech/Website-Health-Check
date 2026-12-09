@@ -89,7 +89,7 @@ def test_email(spf, dmarc, expected):
     c = rules.email(data(dns={"spf": spf, "dmarc": dmarc, "mx": [], "nameservers": []}))
     assert c["status"] == expected
     if expected != "good":
-        assert c["fix"]["url"].startswith("https://dnschecking.org/?domain=example.org")
+        assert c["fix"]["url"] == "https://nonprofittools.org/?tool=dns"
 
 
 def test_http_not_redirected_is_warning():
