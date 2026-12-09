@@ -28,9 +28,9 @@ CSP = (
     "default-src 'self'; "
     "img-src 'self' data:; "
     "style-src 'self'; "
-    "script-src 'self' https://challenges.cloudflare.com; "
+    "script-src 'self' https://challenges.cloudflare.com https://static.cloudflareinsights.com; "
     "frame-src https://challenges.cloudflare.com; "
-    "connect-src 'self'; "
+    "connect-src 'self' https://cloudflareinsights.com; "
     "base-uri 'none'; form-action 'self'; "
     "frame-ancestors 'self' https://nonprofittools.org https://*.nonprofittools.org"
 )
