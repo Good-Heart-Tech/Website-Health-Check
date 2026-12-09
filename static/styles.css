@@ -18,6 +18,14 @@
   --neutral-bg: #E5E7EB; --neutral-fg: #1F2937;
   --info-bg: #DBEAFE;    --info-fg: #1E3A8A;
 }
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+  font-family: var(--ght-font-family-body); font-size: var(--ght-font-size-base);
+  font-weight: var(--ght-font-weight-regular); line-height: 1.55; color: var(--text); background: var(--bg);
+}
 h1, h2, h3 { font-family: var(--ght-font-family-heading); font-weight: var(--ght-font-weight-bold); color: var(--head); line-height: 1.2; margin: 0; }
 a { color: var(--link); }
 a:hover { color: var(--head); }
