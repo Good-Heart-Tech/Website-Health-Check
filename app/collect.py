@@ -79,6 +79,9 @@ async def collect(host: str) -> dict:
                 "login_status": login.status if login else 0,
                 "latest": latest,
             }
+        privacy_url = ""
+        if page and b"privacy" not in page["body"].lower():
+            privacy_url = await _find_privacy_page(fetcher, "/".join(page["url"].split("/", 3)[:3]))
     finally:
         await fetcher.close()
     return {
@@ -86,8 +89,24 @@ async def collect(host: str) -> dict:
         "https": https, "http": http, "alt": alt_res, "security_txt": sectxt,
         "ip": ip, "all_ips": ips if isinstance(ips, list) else [],
         "page": page, "cert": cert, "tls_versions": versions, "asn": asn,
-        "dns": dns_data, "rdap": reg, "wordpress": wp,
+        "dns": dns_data, "rdap": reg, "wordpress": wp, "privacy_url": privacy_url,
     }
+
+
+PRIVACY_PATHS = ("/privacy-policy", "/privacy", "/privacy-policy/", "/privacy/", "/legal/privacy", "/privacy.html")
+
+
+async def _find_privacy_page(fetcher, base: str) -> str:
+    """Many sites add their footer with JavaScript, so the link is not in the raw HTML.
+    Try the usual addresses. A page counts only if it answers 200, stays on a privacy
+    address and mentions privacy (so a redirect to the home page does not count)."""
+    results = await asyncio.gather(*[
+        _guard(fetcher.fetch_follow(base + path, body_limit=65536, timeout=8, max_hops=3)) for path in PRIVACY_PATHS
+    ])
+    for r in results:
+        if r and not r.error and r.final.status == 200 and "privacy" in r.final.url.lower()                 and b"privacy" in r.final.body.lower():
+            return r.final.url
+    return ""
 
 
 async def _none(value=None):

@@ -317,8 +317,12 @@ def basics(d: dict) -> dict:
     desc = (desc_node.attributes.get("content") or "").strip()[:300] if desc_node else ""
     viewport = bool(tree.css_first('meta[name="viewport"]'))
     privacy = any("privacy" in ((a.attributes.get("href") or "") + a.text(strip=True)).lower() for a in tree.css("a"))
+    found_at = d.get("privacy_url") or ""
     details = {"page_title": title or None, "description": desc or None, "mobile_friendly_tag": viewport,
-               "privacy_policy_link": privacy}
+               "privacy_policy_link": privacy or bool(found_at)}
+    if found_at and not privacy:
+        details["privacy_policy_found_at"] = found_at
+        privacy = True
     missing = []
     if not privacy:
         missing.append("a privacy policy link")

@@ -147,3 +147,11 @@ def test_clean_domain_rejects(raw):
                                        ("1.1.1.1", True)])
 def test_private_addresses_are_refused(ip, public):
     assert is_public_ip(ip) is public
+
+
+def test_privacy_page_found_by_address_counts():
+    body = PAGE.replace(b'<a href="/privacy-policy">Privacy</a>', b"")
+    page = {"url": "https://example.org/", "headers": {}, "body": body, "ms": 1}
+    assert rules.basics(data(page=page))["status"] == "warning"
+    c = rules.basics(data(page=page, privacy_url="https://example.org/privacy-policy"))
+    assert c["status"] == "good" and c["details"]["privacy_policy_found_at"].endswith("/privacy-policy")
