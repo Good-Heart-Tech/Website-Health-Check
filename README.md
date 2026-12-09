@@ -14,7 +14,7 @@ Type a website address. In about 20 seconds it checks:
 | Email spoofing protection | SPF and DMARC policy (deeper checks link to the Domain Analyzer) |
 | Security settings | HSTS, X-Content-Type-Options, framing, Referrer-Policy, CSP |
 | Insecure content | http:// images, scripts and styles on the home page |
-| Website platform | WordPress (version, xmlrpc), Wix, Squarespace and others, old PHP |
+| Website platform | WordPress (version, xmlrpc), Wix, Squarespace and others, old PHP, and the hosting service (Cloudflare Pages, GitHub Pages, Netlify, Vercel, WP Engine and others) |
 | Protection service | Cloudflare or another CDN/WAF in front |
 | Website basics | Privacy policy link, mobile tag, title, description |
 | security.txt | Technician view only |

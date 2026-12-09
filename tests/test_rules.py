@@ -155,3 +155,21 @@ def test_privacy_page_found_by_address_counts():
     assert rules.basics(data(page=page))["status"] == "warning"
     c = rules.basics(data(page=page, privacy_url="https://example.org/privacy-policy"))
     assert c["status"] == "good" and c["details"]["privacy_policy_found_at"].endswith("/privacy-policy")
+
+
+@pytest.mark.parametrize("headers,ip,host", [
+    ({"server": "cloudflare", "access-control-allow-origin": "*", "cache-control": "public, max-age=0, must-revalidate"},
+     "", "Cloudflare Pages or Workers"),
+    ({"server": "GitHub.com"}, "", "GitHub Pages"),
+    ({"server": "nginx"}, "185.199.110.153", "GitHub Pages"),
+    ({"server": "Netlify"}, "", "Netlify"),
+    ({"server": "cloudflare", "cache-control": "no-cache"}, "", ""),
+])
+def test_detect_host(headers, ip, host):
+    assert rules.detect_host(headers, ip)[0] == host
+
+
+def test_static_host_is_good():
+    page = {"url": "https://example.org/", "headers": {"server": "GitHub.com"}, "body": b"<html></html>", "ms": 1}
+    c = rules.platform(data(page=page))
+    assert c["status"] == "good" and "GitHub Pages" in c["summary"] and c["details"]["hosting"] == "GitHub Pages"

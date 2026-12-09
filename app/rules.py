@@ -31,8 +31,36 @@ FETCH_ERRORS = {
 CDNS = [
     ("cf-ray", "Cloudflare"), ("x-sucuri-id", "Sucuri"), ("x-amz-cf-id", "Amazon CloudFront"),
     ("x-akamai-transformed", "Akamai"), ("x-vercel-id", "Vercel"), ("x-nf-request-id", "Netlify"),
-    ("x-fastly-request-id", "Fastly"),
+    ("x-fastly-request-id", "Fastly"), ("x-github-request-id", "GitHub Pages (Fastly)"),
 ]
+
+# Hosting services, from response headers. (test, name, managed). Managed hosts (static and serverless) run and
+# patch the servers themselves, so there is no CMS or server software for the nonprofit to update. Keep tests to signals the host always sends; when unsure, leave a host out.
+GITHUB_PAGES_IPS = ("185.199.108.153", "185.199.109.153", "185.199.110.153", "185.199.111.153")
+HOSTS = [
+    (lambda h, ip: "x-github-request-id" in h or h.get("server", "").lower() == "github.com" or ip in GITHUB_PAGES_IPS,
+     "GitHub Pages", True),
+    (lambda h, ip: "x-nf-request-id" in h or h.get("server", "").lower() == "netlify", "Netlify", True),
+    (lambda h, ip: "x-vercel-id" in h or h.get("server", "").lower() == "vercel", "Vercel", True),
+    (lambda h, ip: h.get("server", "").lower() == "cloudflare" and h.get("access-control-allow-origin") == "*"
+     and h.get("cache-control", "").replace(" ", "") == "public,max-age=0,must-revalidate",
+     "Cloudflare Pages or Workers", True),
+    (lambda h, ip: h.get("server", "").lower() == "amazons3", "Amazon S3", True),
+    (lambda h, ip: "rndr-id" in h, "Render", False),
+    (lambda h, ip: "fly-request-id" in h, "Fly.io", False),
+    (lambda h, ip: "vegur" in h.get("via", "").lower(), "Heroku", False),
+    (lambda h, ip: "wpe-backend" in h or "wp engine" in h.get("x-powered-by", "").lower(), "WP Engine", False),
+    (lambda h, ip: "x-kinsta-cache" in h, "Kinsta", False),
+    (lambda h, ip: h.get("platform", "").lower() == "hostinger", "Hostinger", False),
+    (lambda h, ip: h.get("server", "").lower() == "framer", "Framer", False),
+]
+
+
+def detect_host(headers: dict, ip: str = "") -> tuple[str, bool]:
+    for test, name, static in HOSTS:
+        if test(headers, ip):
+            return name, static
+    return "", False
 HOSTED = [  # (marker in page or headers, platform name). These platforms patch and protect themselves.
     ("wix.com", "Wix"), ("static.parastorage.com", "Wix"), ("squarespace", "Squarespace"),
     ("cdn.shopify.com", "Shopify"), ("webflow", "Webflow"), ("weebly", "Weebly"),
@@ -257,7 +285,8 @@ def platform(d: dict) -> dict:
         return result("platform", "unknown", "We could not check this because the website did not load securely.", dom)
     name, version = _detect_platform(page)
     h = page["headers"]
-    details = {"platform": name or "Not detected", "version": version or None,
+    host, static = detect_host(h, d.get("ip") or "")
+    details = {"platform": name or "Not detected", "version": version or None, "hosting": host or "Not detected",
                "server": h.get("server") or None, "powered_by": h.get("x-powered-by") or None}
     php = re.search(r"php/(\d+)\.(\d+)", (h.get("x-powered-by") or "").lower())
     if name == "WordPress":
@@ -275,14 +304,23 @@ def platform(d: dict) -> dict:
             return result("platform", "warning", "Built with WordPress, but " + "; ".join(problems) + ".", dom, details,
                           fix="wordpress")
         shown = f" {version}" if version else ""
-        return result("platform", "good", f"Built with WordPress{shown}. Keep it, its plugins and its theme updated.",
+        on = f" on {host}" if host else ""
+        return result("platform", "good", f"Built with WordPress{shown}{on}. Keep it, its plugins and its theme updated.",
                       dom, details, fix="wordpress")
     if any(name == n for _, n in HOSTED):
         return result("platform", "good", f"Built with {name}, which keeps its software updated for you.", dom, details)
     if php and int(php.group(1)) < 8:
         return result("platform", "warning", f"Your server runs an old PHP version ({php.group(1)}.{php.group(2)}).", dom, details)
-    label = f"Built with {name}." if name else "We could not tell which platform your website uses."
-    return result("platform", "info", label, dom, details)
+    if static:
+        built = f"Built with {name} and hosted" if name else "Hosted"
+        return result("platform", "good",
+                      f"{built} on {host}, which runs and updates the servers for you. Keep the site's code and tools updated.",
+                      dom, details)
+    if name or host:
+        parts = ([f"Built with {name}"] if name else []) + ([f"hosted on {host}"] if host else [])
+        text = " and ".join(parts)
+        return result("platform", "info", text[0].upper() + text[1:] + ".", dom, details)
+    return result("platform", "info", "We could not tell which platform your website uses.", dom, details)
 
 
 def protection(d: dict) -> dict:
