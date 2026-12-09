@@ -16,3 +16,4 @@ docs:
 own_domains: "webcheck.nonprofittools.org, nonprofittools.org, goodhearttech.org, learn.goodhearttech.org, dnschecking.org"
 exceptions:
   PLAT-001: "Stateless on purpose. Results are cached in memory for a few minutes and nothing is written to disk, so there is no /data volume."
+  UI-008: "Light theme only, by request, to match the Nonprofit Tools Hub (nonprofittools.org) that embeds it."
