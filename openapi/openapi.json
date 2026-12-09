@@ -1,0 +1,534 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "Website Health Check API",
+    "description": "Plain-language website health checks for nonprofits, from Good Heart Tech. Automation authenticates with `Authorization: Bearer <token>`.",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/v1/scans": {
+      "post": {
+        "tags": [
+          "scans"
+        ],
+        "summary": "Scan a website",
+        "description": "Run every check against one website and return the report.\n\nResults for the same domain are reused for a few minutes. Automation sends `Authorization: Bearer <token>`.",
+        "operationId": "create_scan",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Gateway Timeout",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/checks": {
+      "get": {
+        "tags": [
+          "scans"
+        ],
+        "summary": "List the checks",
+        "operationId": "list_checks",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CheckInfo"
+                  },
+                  "type": "array",
+                  "title": "Response List Checks"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/config": {
+      "get": {
+        "tags": [
+          "service"
+        ],
+        "summary": "Settings the web page needs",
+        "operationId": "get_config",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicConfig"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "tags": [
+          "service"
+        ],
+        "summary": "Liveness check",
+        "operationId": "healthz",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CheckInfo": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why"
+          },
+          "tech_only": {
+            "type": "boolean",
+            "title": "Tech Only"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "why",
+          "tech_only"
+        ],
+        "title": "CheckInfo"
+      },
+      "CheckResult": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Stable check ID, such as ssl or domain_renewal"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "icon": {
+            "type": "string",
+            "title": "Icon",
+            "description": "Font Awesome solid icon name"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "good",
+              "warning",
+              "urgent",
+              "info",
+              "unknown"
+            ],
+            "title": "Status"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary",
+            "description": "One plain-language sentence for non-technical readers"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why",
+            "description": "Why this check matters, in one sentence"
+          },
+          "fix": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Link"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where to get it fixed. Present only for warning, urgent and unknown"
+          },
+          "learn_more": {
+            "$ref": "#/components/schemas/Link"
+          },
+          "tech_only": {
+            "type": "boolean",
+            "title": "Tech Only",
+            "description": "True when the check is only shown in the technical view"
+          },
+          "details": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Details",
+            "description": "Raw values for technicians. Keys vary by check"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "icon",
+          "status",
+          "summary",
+          "why",
+          "fix",
+          "learn_more",
+          "tech_only",
+          "details"
+        ],
+        "title": "CheckResult"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "Link": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "url"
+        ],
+        "title": "Link"
+      },
+      "Problem": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "status": {
+            "type": "integer",
+            "title": "Status"
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          },
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          },
+          "timestamp": {
+            "type": "string",
+            "title": "Timestamp"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "request_id",
+          "timestamp"
+        ],
+        "title": "Problem"
+      },
+      "PublicConfig": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "turnstile_site_key": {
+            "type": "string",
+            "title": "Turnstile Site Key"
+          },
+          "domain_health_url": {
+            "type": "string",
+            "title": "Domain Health Url"
+          },
+          "help_url": {
+            "type": "string",
+            "title": "Help Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "turnstile_site_key",
+          "domain_health_url",
+          "help_url"
+        ],
+        "title": "PublicConfig"
+      },
+      "ScanReport": {
+        "properties": {
+          "domain": {
+            "type": "string",
+            "title": "Domain"
+          },
+          "registered_domain": {
+            "type": "string",
+            "title": "Registered Domain"
+          },
+          "scanned_at": {
+            "type": "string",
+            "title": "Scanned At"
+          },
+          "duration_ms": {
+            "type": "integer",
+            "title": "Duration Ms"
+          },
+          "cached": {
+            "type": "boolean",
+            "title": "Cached"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/Summary"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CheckResult"
+            },
+            "type": "array",
+            "title": "Checks"
+          },
+          "links": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Links"
+          },
+          "tool_version": {
+            "type": "string",
+            "title": "Tool Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "domain",
+          "registered_domain",
+          "scanned_at",
+          "duration_ms",
+          "cached",
+          "summary",
+          "checks",
+          "links",
+          "tool_version"
+        ],
+        "title": "ScanReport"
+      },
+      "ScanRequest": {
+        "properties": {
+          "domain": {
+            "type": "string",
+            "maxLength": 2048,
+            "title": "Domain",
+            "description": "Website address or domain, like example.org or https://www.example.org/",
+            "examples": [
+              "example.org"
+            ]
+          },
+          "turnstile_token": {
+            "type": "string",
+            "maxLength": 4096,
+            "title": "Turnstile Token",
+            "description": "Cloudflare Turnstile token. Only needed from the public web page.",
+            "default": ""
+          },
+          "fresh": {
+            "type": "boolean",
+            "title": "Fresh",
+            "description": "Skip the short cache and scan again. Honored for API token callers only.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "domain"
+        ],
+        "title": "ScanRequest"
+      },
+      "Summary": {
+        "properties": {
+          "overall": {
+            "type": "string",
+            "enum": [
+              "good",
+              "warning",
+              "urgent"
+            ],
+            "title": "Overall"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Counts"
+          },
+          "needs_attention": {
+            "type": "integer",
+            "title": "Needs Attention"
+          }
+        },
+        "type": "object",
+        "required": [
+          "overall",
+          "counts",
+          "needs_attention"
+        ],
+        "title": "Summary"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

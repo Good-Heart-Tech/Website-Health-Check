@@ -1,0 +1,9 @@
+{
+  "name": "website-health-check-vendored-assets",
+  "private": true,
+  "description": "Records the versions of front-end files vendored into static/vendor. Nothing is installed at runtime.",
+  "devDependencies": {
+    "swagger-ui-dist": "5.35.1",
+    "@fortawesome/fontawesome-free": "6.5.1"
+  }
+}

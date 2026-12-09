@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Website Health Check | Good Heart Tech</title>
+  <meta name="description" content="A free website health check for nonprofits from Good Heart Tech. See if your site is secure, online and set up well, in plain language, with links to fix each problem.">
+  <link rel="canonical" href="https://webcheck.nonprofittools.org/">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <meta property="og:title" content="Website Health Check | Good Heart Tech">
+  <meta property="og:description" content="Free for nonprofits. Check your website's security and setup in plain language.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://webcheck.nonprofittools.org/">
+  <link rel="stylesheet" href="/ght-variables.css">
+  <link rel="stylesheet" href="/vendor/fontawesome/css/fontawesome.min.css">
+  <link rel="stylesheet" href="/vendor/fontawesome/css/solid.min.css">
+  <link rel="stylesheet" href="/styles.css?v=1">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Website Health Check","url":"https://webcheck.nonprofittools.org/","applicationCategory":"SecurityApplication","operatingSystem":"Any","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"provider":{"@type":"Organization","name":"Good Heart Tech","url":"https://goodhearttech.org/"}}</script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <main id="main" class="wrap">
+    <noscript><p class="notice">This tool needs JavaScript to run. Please turn it on and reload.</p></noscript>
+
+    <section class="hero" aria-labelledby="page-title">
+      <span class="hero-icon" aria-hidden="true"><i class="fa-solid fa-heart-pulse"></i></span>
+      <h1 id="page-title">Is your <span class="accent">website healthy?</span></h1>
+      <p class="lead">Enter your website address. In about 20 seconds we check if it is online, secure and set up well, and explain anything that needs fixing in plain language.</p>
+    </section>
+
+    <div class="searchbar">
+      <form id="scan-form" class="scan-form" novalidate autocomplete="off">
+        <label for="domain" class="sr-only">Website address</label>
+        <input id="domain" name="domain" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="yournonprofit.org" required>
+        <button type="submit" id="scan-btn" class="btn btn-primary"><i id="scan-icon" class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> <span id="scan-label">Check my website</span></button>
+      </form>
+      <div id="turnstile" class="turnstile"></div>
+      <p id="form-error" class="form-error" role="alert" hidden></p>
+    </div>
+
+    <aside class="domain-health" aria-labelledby="dh-title">
+      <i class="fa-solid fa-envelope-open-text dh-icon" aria-hidden="true"></i>
+      <div>
+        <h2 id="dh-title">Email deliverability and domain health</h2>
+        <p>Want to know if your email reaches inboxes and your domain's email security (SPF, DKIM and DMARC) is set up right? Use our free Domain Analyzer.</p>
+      </div>
+      <a id="dh-link" class="btn btn-soft" href="https://dnschecking.org/" target="_blank" rel="noopener"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Open the Domain Analyzer<span class="sr-only"> (opens in a new tab)</span></a>
+    </aside>
+
+    <section id="progress" class="card progress" hidden aria-live="polite">
+      <i class="fa-solid fa-spinner fa-spin" aria-hidden="true"></i>
+      <p id="progress-text">Checking your website. This takes about 20 seconds.</p>
+    </section>
+
+    <section id="failure" class="card failure" hidden aria-labelledby="failure-title">
+      <h2 id="failure-title" tabindex="-1"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i> We could not run the check</h2>
+      <p id="failure-msg"></p>
+      <div class="btn-row">
+        <button type="button" id="failure-copy" class="btn"><i class="fa-solid fa-copy" aria-hidden="true"></i> Copy details</button>
+        <a class="btn" href="https://goodhearttech.org/contact" target="_blank" rel="noopener"><i class="fa-solid fa-life-ring" aria-hidden="true"></i> Get free help<span class="sr-only"> (opens in a new tab)</span></a>
+      </div>
+    </section>
+
+    <section id="results" hidden aria-labelledby="results-title">
+      <div class="summary card">
+        <div>
+          <h2 id="results-title" tabindex="-1">Results for <span id="r-domain"></span></h2>
+          <p id="r-headline" class="headline"></p>
+          <p id="r-meta" class="muted small"></p>
+        </div>
+        <div id="r-counts" class="counts"></div>
+      </div>
+
+      <div class="toolbar" role="group" aria-label="Result options">
+        <label class="switch"><input type="checkbox" id="tech-toggle"><span class="slider" aria-hidden="true"></span> <i class="fa-solid fa-wrench" aria-hidden="true"></i> Show technical details</label>
+        <span class="spacer"></span>
+        <button type="button" id="copy-ticket" class="btn"><i class="fa-solid fa-copy" aria-hidden="true"></i> Copy for ticket or email</button>
+        <button type="button" id="print" class="btn"><i class="fa-solid fa-print" aria-hidden="true"></i> Print or save as PDF</button>
+        <button type="button" id="download" class="btn tech-only"><i class="fa-solid fa-code" aria-hidden="true"></i> Download JSON</button>
+      </div>
+
+      <div id="cards" class="cards"></div>
+
+      <div class="help card">
+        <i class="fa-solid fa-life-ring help-icon" aria-hidden="true"></i>
+        <div>
+          <h2>Want help fixing these?</h2>
+          <p>Good Heart Tech is a nonprofit that gives free IT and cybersecurity help to other nonprofits. Our <a href="https://learn.goodhearttech.org/" target="_blank" rel="noopener">Nonprofit Tech Navigator<span class="sr-only"> (opens in a new tab)</span></a> has step-by-step guides, or we can help you directly.</p>
+        </div>
+        <a class="btn btn-primary" href="https://goodhearttech.org/contact" target="_blank" rel="noopener"><i class="fa-solid fa-heart" aria-hidden="true"></i> Get free help<span class="sr-only"> (opens in a new tab)</span></a>
+      </div>
+    </section>
+
+    <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+  </main>
+
+  <footer class="ght-footer">
+    <p class="ght-footer-note">This tool is for informational use only. It checks your public home page and domain, not every page. Accuracy is not guaranteed. We do not store your results.</p>
+    <div class="ght-footer-row">
+      <a class="ght-footer-logo" href="https://goodhearttech.org/"><img src="/logo.png" alt="Good Heart Tech" height="30"></a>
+      <span class="ght-footer-copy">&copy; <span id="ght-year">2026</span> Good Heart Tech</span>
+      <a class="ght-footer-donate" href="https://goodhearttech.org/donate/"><i class="fa-solid fa-heart" aria-hidden="true"></i> Donate</a>
+      <a class="ght-footer-github" href="https://github.com/Good-Heart-Tech/Website-Health-Check" aria-label="Source code on GitHub">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
+      </a>
+    </div>
+  </footer>
+
+  <script src="/app.js?v=1"></script>
+</body>
+</html>

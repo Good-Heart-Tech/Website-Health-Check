@@ -1,0 +1,18 @@
+# GHOBS app description. See rules/APP-001.md.
+standard: ghobs/v1
+name: Website Health Check
+description: "A free, plain-language website health check for nonprofits, with technician details and a small API for automation."
+audience: public
+website: public
+organization: Good Heart Tech
+brand_kit: Good-Heart-Tech/Good-Heart-Tech-Branding-Marketing
+platform: docker
+ui: responsive
+api: true
+mcp: false
+docs:
+  mode: in-repo
+  repo: ""
+own_domains: "webcheck.nonprofittools.org, nonprofittools.org, goodhearttech.org, learn.goodhearttech.org, dnschecking.org"
+exceptions:
+  PLAT-001: "Stateless on purpose. Results are cached in memory for a few minutes and nothing is written to disk, so there is no /data volume."

@@ -1,0 +1,11 @@
+# Website Health Check
+
+> A free, plain-language website health check for nonprofits from Good Heart Tech, a Boise nonprofit that gives free IT and cybersecurity help to other nonprofits.
+
+Enter a website address and the tool checks whether the site is online, its security certificate, https redirects, encryption versions, domain renewal date and transfer lock, email spoofing protection (SPF and DMARC), security settings, insecure content, the website platform (including outdated WordPress), whether a protection service like Cloudflare is in front of it, and basics like a privacy policy link. Each problem links to a step-by-step guide.
+
+- [Website Health Check](https://webcheck.nonprofittools.org/): run a check
+- [Nonprofit Tech Navigator](https://learn.goodhearttech.org/): free guides for fixing what the check finds
+- [Domain Analyzer](https://dnschecking.org/): email deliverability and domain health (SPF, DKIM, DMARC)
+- [Nonprofit Tools](https://nonprofittools.org/): more free tools from Good Heart Tech
+- [Source code](https://github.com/Good-Heart-Tech/Website-Health-Check)
