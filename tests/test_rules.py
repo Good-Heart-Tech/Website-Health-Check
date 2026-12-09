@@ -159,14 +159,20 @@ def test_privacy_page_found_by_address_counts():
 
 @pytest.mark.parametrize("headers,ip,host", [
     ({"server": "cloudflare", "access-control-allow-origin": "*", "cache-control": "public, max-age=0, must-revalidate"},
-     "", "Cloudflare Pages or Workers"),
+     "", "Cloudflare Pages"),
     ({"server": "GitHub.com"}, "", "GitHub Pages"),
     ({"server": "nginx"}, "185.199.110.153", "GitHub Pages"),
     ({"server": "Netlify"}, "", "Netlify"),
     ({"server": "cloudflare", "cache-control": "no-cache"}, "", ""),
 ])
 def test_detect_host(headers, ip, host):
-    assert rules.detect_host(headers, ip)[0] == host
+    assert rules.detect_host(headers, ip, 308)[0] == host
+
+
+def test_cloudflare_pages_needs_the_index_redirect():
+    h = {"server": "cloudflare", "access-control-allow-origin": "*", "cache-control": "public, max-age=0, must-revalidate"}
+    assert rules.detect_host(h, "", 200)[0] == ""          # plain site behind the Cloudflare proxy
+    assert rules.detect_host(h, "", 307)[0] == "Cloudflare Workers"
 
 
 def test_static_host_is_good():

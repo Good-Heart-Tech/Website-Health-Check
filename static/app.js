@@ -117,8 +117,17 @@ function setBusy(busy) {
   $("progress").hidden = !busy;
 }
 
+let currentDomain = "";
+// The Hub's Domain Analyzer tab, with the domain passed through (the Hub forwards ?domain= to the tool)
+function domainHealthHref() {
+  if (!currentDomain) return cfg.domain_health_url;
+  const u = new URL(cfg.domain_health_url);
+  u.searchParams.set("domain", currentDomain);
+  return u.toString();
+}
 function updateDomainHealthLink(domain) {
-  $("dh-link").href = cfg.domain_health_url;  // a tab in the Nonprofit Tools Hub; it has no domain parameter
+  currentDomain = domain;
+  $("dh-link").href = domainHealthHref();
 }
 
 async function scan(domain) {
@@ -192,7 +201,7 @@ function card(check) {
   const link = check.fix || (check.status === "good" ? null : check.learn_more);
   if (link) {
     const inHub = link.url === cfg.domain_health_url;  // switch the Hub tab instead of opening a new one
-    node.append(el("a", { class: "btn btn-soft", href: link.url, target: inHub ? "_top" : "_blank", rel: "noopener" },
+    node.append(el("a", { class: "btn btn-soft", href: inHub ? domainHealthHref() : link.url, target: inHub ? "_top" : "_blank", rel: "noopener" },
       icon(inHub ? "envelope-open-text" : link.url.includes("/contact") ? "life-ring" : "book-open"),
       " " + link.label, inHub ? null : el("span", { class: "sr-only", text: " (opens in a new tab)" })));
   }
@@ -300,7 +309,7 @@ $("ght-year").textContent = new Date().getFullYear();
   const fromUrl = new URLSearchParams(location.search).get("domain");
   if (fromUrl) {
     $("domain").value = fromUrl;
-    updateDomainHealthLink(fromUrl);
+    updateDomainHealthLink(fromUrl.replace(/^https?:\/\//i, "").split("/")[0]);
     scan(fromUrl);
   }
 })();

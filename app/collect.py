@@ -79,6 +79,12 @@ async def collect(host: str) -> dict:
                 "login_status": login.status if login else 0,
                 "latest": latest,
             }
+        index_status = 0
+        if page and page["headers"].get("server", "").lower() == "cloudflare":
+            # Cloudflare Pages always 308-redirects /index.html to / (used to tell Pages from a plain proxied site)
+            base = "/".join(page["url"].split("/", 3)[:3])
+            probe = await _guard(fetcher.fetch(f"{base}/index.html", body_limit=0, timeout=6))
+            index_status = probe.status if probe else 0
         privacy_url = ""
         if page and b"privacy" not in page["body"].lower():
             privacy_url = await _find_privacy_page(fetcher, "/".join(page["url"].split("/", 3)[:3]))
@@ -89,7 +95,7 @@ async def collect(host: str) -> dict:
         "https": https, "http": http, "alt": alt_res, "security_txt": sectxt,
         "ip": ip, "all_ips": ips if isinstance(ips, list) else [],
         "page": page, "cert": cert, "tls_versions": versions, "asn": asn,
-        "dns": dns_data, "rdap": reg, "wordpress": wp, "privacy_url": privacy_url,
+        "dns": dns_data, "rdap": reg, "wordpress": wp, "privacy_url": privacy_url, "index_html_status": index_status,
     }
 
 

@@ -38,27 +38,33 @@ CDNS = [
 # patch the servers themselves, so there is no CMS or server software for the nonprofit to update. Keep tests to signals the host always sends; when unsure, leave a host out.
 GITHUB_PAGES_IPS = ("185.199.108.153", "185.199.109.153", "185.199.110.153", "185.199.111.153")
 HOSTS = [
-    (lambda h, ip: "x-github-request-id" in h or h.get("server", "").lower() == "github.com" or ip in GITHUB_PAGES_IPS,
+    (lambda h, ip, idx: "x-github-request-id" in h or h.get("server", "").lower() == "github.com" or ip in GITHUB_PAGES_IPS,
      "GitHub Pages", True),
-    (lambda h, ip: "x-nf-request-id" in h or h.get("server", "").lower() == "netlify", "Netlify", True),
-    (lambda h, ip: "x-vercel-id" in h or h.get("server", "").lower() == "vercel", "Vercel", True),
-    (lambda h, ip: h.get("server", "").lower() == "cloudflare" and h.get("access-control-allow-origin") == "*"
-     and h.get("cache-control", "").replace(" ", "") == "public,max-age=0,must-revalidate",
-     "Cloudflare Pages or Workers", True),
-    (lambda h, ip: h.get("server", "").lower() == "amazons3", "Amazon S3", True),
-    (lambda h, ip: "rndr-id" in h, "Render", False),
-    (lambda h, ip: "fly-request-id" in h, "Fly.io", False),
-    (lambda h, ip: "vegur" in h.get("via", "").lower(), "Heroku", False),
-    (lambda h, ip: "wpe-backend" in h or "wp engine" in h.get("x-powered-by", "").lower(), "WP Engine", False),
-    (lambda h, ip: "x-kinsta-cache" in h, "Kinsta", False),
-    (lambda h, ip: h.get("platform", "").lower() == "hostinger", "Hostinger", False),
-    (lambda h, ip: h.get("server", "").lower() == "framer", "Framer", False),
+    (lambda h, ip, idx: "x-nf-request-id" in h or h.get("server", "").lower() == "netlify", "Netlify", True),
+    (lambda h, ip, idx: "x-vercel-id" in h or h.get("server", "").lower() == "vercel", "Vercel", True),
+    (lambda h, ip, idx: _cf_static(h) and idx == 308, "Cloudflare Pages", True),
+    (lambda h, ip, idx: _cf_static(h) and idx == 307, "Cloudflare Workers", True),
+    (lambda h, ip, idx: h.get("server", "").lower() == "amazons3", "Amazon S3", True),
+    (lambda h, ip, idx: "rndr-id" in h, "Render", False),
+    (lambda h, ip, idx: "fly-request-id" in h, "Fly.io", False),
+    (lambda h, ip, idx: "vegur" in h.get("via", "").lower(), "Heroku", False),
+    (lambda h, ip, idx: "wpe-backend" in h or "wp engine" in h.get("x-powered-by", "").lower(), "WP Engine", False),
+    (lambda h, ip, idx: "x-kinsta-cache" in h, "Kinsta", False),
+    (lambda h, ip, idx: h.get("platform", "").lower() == "hostinger", "Hostinger", False),
+    (lambda h, ip, idx: h.get("server", "").lower() == "framer", "Framer", False),
 ]
 
 
-def detect_host(headers: dict, ip: str = "") -> tuple[str, bool]:
+def _cf_static(h: dict) -> bool:
+    """Headers Cloudflare Pages and Workers static assets send. A normal site behind the Cloudflare proxy can send
+    them too, so the /index.html redirect (index_html_status) has to confirm it."""
+    return (h.get("server", "").lower() == "cloudflare" and h.get("access-control-allow-origin") == "*"
+            and h.get("cache-control", "").replace(" ", "") == "public,max-age=0,must-revalidate")
+
+
+def detect_host(headers: dict, ip: str = "", index_html_status: int = 0) -> tuple[str, bool]:
     for test, name, static in HOSTS:
-        if test(headers, ip):
+        if test(headers, ip, index_html_status):
             return name, static
     return "", False
 HOSTED = [  # (marker in page or headers, platform name). These platforms patch and protect themselves.
@@ -285,7 +291,7 @@ def platform(d: dict) -> dict:
         return result("platform", "unknown", "We could not check this because the website did not load securely.", dom)
     name, version = _detect_platform(page)
     h = page["headers"]
-    host, static = detect_host(h, d.get("ip") or "")
+    host, static = detect_host(h, d.get("ip") or "", d.get("index_html_status") or 0)
     details = {"platform": name or "Not detected", "version": version or None, "hosting": host or "Not detected",
                "server": h.get("server") or None, "powered_by": h.get("x-powered-by") or None}
     php = re.search(r"php/(\d+)\.(\d+)", (h.get("x-powered-by") or "").lower())

@@ -21,6 +21,12 @@ Type a website address. In about 20 seconds it checks:
 
 Each problem links to a guide in the [Nonprofit Tech Navigator](https://learn.goodhearttech.org/). "Show technical details" reveals raw values for technicians, plus Copy for ticket and Download JSON.
 
+## Link straight to a scan
+
+Add `?domain=` to start a scan on load: `https://webcheck.nonprofittools.org/?domain=example.org`.
+Through the Hub this is `https://nonprofittools.org/?tool=webcheck&domain=example.org`; the Hub passes
+`domain` on to whichever tool it shows. The Domain Analyzer buttons pass the scanned domain along the same way.
+
 ## Run locally
 
 ```powershell
