@@ -21,6 +21,15 @@ Type a website address. In about 20 seconds it checks:
 
 Each problem links to a guide in the [Nonprofit Tech Navigator](https://learn.goodhearttech.org/). "Show technical details" reveals raw values for technicians, plus Copy for ticket and Download JSON.
 
+## Part of a set
+
+This tool checks your home page and domain setup. For a full checkup, pair it with the other two free checks:
+
+- [Domain Analyzer](https://dnschecking.org/) (SPF, DKIM, DMARC and all public DNS records)
+- [Broken Link Checker](https://links.nonprofittools.org/) (dead links on every page)
+
+All three accept `?domain=example.org` and live together under **Website & Domain Health** in the [Nonprofit Web Tools](https://nonprofittools.org/) hub, which carries the domain from one to the next. Each tool's footer links to the other two with the current domain filled in.
+
 ## Link straight to a scan
 
 Add `?domain=` to start a scan on load: `https://webcheck.nonprofittools.org/?domain=example.org`.
