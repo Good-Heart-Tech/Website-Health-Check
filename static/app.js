@@ -130,6 +130,16 @@ function updateDomainHealthLink(domain) {
   $("dh-link").href = domainHealthHref();
 }
 
+// Keep ?domain= in the address (this page and, when embedded, the Hub's) so the link can be shared
+function shareDomain(domain) {
+  const u = new URL(location.href);
+  u.searchParams.set("domain", domain);
+  history.replaceState(null, "", u);
+  if (window.parent !== window) {
+    window.parent.postMessage({ type: "nonprofit-tools:domain", domain }, "https://nonprofittools.org");
+  }
+}
+
 async function scan(domain) {
   $("form-error").hidden = true;
   $("failure").hidden = true;
@@ -284,7 +294,9 @@ $("scan-form").addEventListener("submit", (e) => {
     $("form-error").hidden = false;
     return;
   }
-  updateDomainHealthLink(d.replace(/^https?:\/\//i, "").split("/")[0]);
+  const host = d.replace(/^https?:\/\//i, "").split("/")[0];
+  updateDomainHealthLink(host);
+  shareDomain(host);
   scan(d);
 });
 $("tech-toggle").addEventListener("change", (e) => setTech(e.target.checked));
