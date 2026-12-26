@@ -8,6 +8,7 @@ organization: Good Heart Tech
 brand_kit: Good-Heart-Tech/Good-Heart-Tech-Branding-Marketing
 platform: docker
 ui: responsive
+access: public
 api: true
 mcp: false
 docs:

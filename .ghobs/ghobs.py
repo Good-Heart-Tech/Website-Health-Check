@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """GHOBS check and sync. Standard library only, one file, easy to read.
 
-  python ghobs.py check [--path DIR] [--site-root DIR] [--warn-only] [--strict]
+  python ghobs.py check [--path DIR] [--site-root DIR] [--access-url URL] [--warn-only] [--strict]
   python ghobs.py sync --standard-dir DIR [--path DIR] [--init]
   python ghobs.py migrate-ai-rules [--path DIR]
 
@@ -15,7 +15,9 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 from xml.etree import ElementTree
 
 BEGIN_RE = re.compile(r"<!-- GHOBS:BEGIN v([\w.\-]+) -->")
@@ -112,9 +114,11 @@ ENUMS = {
     "audience": {"internal", "clients", "resale", "public"},
     "api": {"true", "false"},
     "mcp": {"true", "false"},
+    "access": {"cloudflare-access", "mixed", "public"},
 }
 WORDS = {"unanswered", "skipped"}
 FA_CDN = re.compile(r"(kit|use)\.fontawesome\.com|cdnjs\.cloudflare\.com/ajax/libs/font-awesome|cdn\.jsdelivr\.net/npm/@fortawesome|unpkg\.com/@fortawesome|bootstrapcdn\.com/font-awesome")
+WORKFLOW_PERMISSIONS = re.compile(r"^\s*permissions\s*:", re.M)
 NEG_TOGGLE = re.compile(r"""(?:\b(?:disable|disabled|hide)_[a-z0-9_]+["']?\s*[:=]|name=["'](?:disable|disabled|hide)_)""")
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})")
 OK_DOMAINS = ("example.com", "example.org", "example.net", "localhost", "noreply.github.com", "users.noreply.github.com")
@@ -150,7 +154,7 @@ def check_app_yml(root, app):
     docs = app.get("docs") if isinstance(app.get("docs"), dict) else {}
     if docs.get("mode") and docs["mode"] not in {"in-repo", "docusaurus-repo"} | WORDS:
         out.append(f("APP-001", "ERROR", "app.yml", 0, "docs.mode must be in-repo or docusaurus-repo"))
-    for key in ("name", "platform", "ui", "audience", "api", "mcp", "brand_kit", "organization"):
+    for key in ("name", "platform", "ui", "audience", "api", "mcp", "access", "brand_kit", "organization"):
         if app.get(key) == "unanswered":
             out.append(f("DOC-002", "WARN", "app.yml", 0, f"onboarding question not answered yet: {key} (answer it or set it to skipped)"))
     if docs.get("mode") == "unanswered":
@@ -426,6 +430,18 @@ def check_secrets(files, root):
     return out
 
 
+def check_workflow_permissions(files, root):
+    """SEC-002: every GitHub Actions workflow sets the least permissions it needs."""
+    out = []
+    for path in files:
+        rel = path.relative_to(root).as_posix()
+        if not rel.startswith(".github/workflows/") or path.suffix.lower() not in {".yml", ".yaml"}:
+            continue
+        if not WORKFLOW_PERMISSIONS.search(read_text(path) or ""):
+            out.append(f("SEC-002", "WARN", rel, 0, "workflow has no permissions: block; grant only what it needs, starting from contents: read"))
+    return out
+
+
 def version_findings(path, label, declared, item):
     """Error below the minimum, warn when a newer minor line exists than the declared one."""
     have = version_tuple(declared)
@@ -511,7 +527,141 @@ def check_public_site_output(site_root):
     return out
 
 
-def run_check(root, warn_only=False, strict=False, site_root=None):
+DARK_THEME = re.compile(r"prefers-color-scheme\s*:\s*dark", re.I)
+OPEN_CORS = re.compile(r"Access-Control-Allow-Origin['\"]?\]?\s*[:,=]\s*['\"]\*", re.I)
+
+
+def check_public_site_source(code, root, app):
+    """UI-008 and WEB-005: public websites are light only and publish no public API."""
+    if not app or app.get("website") != "public":
+        return []
+    out = []
+    if app.get("api") == "true":
+        out.append(f("WEB-005", "WARN", "app.yml", 0, "website is public and api is true; a public website publishes no public API (keep any API behind authentication and record why)"))
+    out += scan_lines(code, root, CODE_EXT, OPEN_CORS, "WEB-005", "WARN", "public website sends Access-Control-Allow-Origin: *; serve site data to its own pages only")
+    out += scan_lines(code, root, CODE_EXT, DARK_THEME, "UI-008", "WARN", "public website ships a dark theme; public sites are light only unless the owner asks (record an exception)")
+    return out
+
+
+def check_access(app):
+    """SEC-003: app.yml says how admin and internal pages are protected."""
+    if not app:
+        return []
+    if app.get("audience") == "internal" and app.get("access") == "public":
+        return [f("SEC-003", "ERROR", "app.yml", 0, "audience is internal but access is public; put the app behind Cloudflare Access")]
+    if "access" not in app and app.get("ui") != "none":
+        return [f("SEC-003", "WARN", "app.yml", 0, "missing key: access (cloudflare-access, mixed or public)")]
+    return []
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def fetch_without_redirect(url):
+    """Return (status, Location header) for one request that carries no credentials."""
+    request = Request(url, headers={"User-Agent": "ghobs-check"})
+    try:
+        with build_opener(NoRedirect).open(request, timeout=15) as response:
+            return response.status, ""
+    except HTTPError as err:
+        return err.code, err.headers.get("Location") or ""
+
+
+def check_access_urls(urls, fetch=fetch_without_redirect):
+    """SEC-003: a visitor who is not signed in must be sent to Cloudflare Access."""
+    out = []
+    for url in urls:
+        if urlsplit(url).scheme != "https":
+            out.append(f("SEC-003", "ERROR", url, 0, "use a full https:// address"))
+            continue
+        try:
+            status, location = fetch(url)
+        except (URLError, OSError) as err:
+            out.append(f("SEC-003", "ERROR", url, 0, f"could not be reached, so Access was not verified ({err})"))
+            continue
+        host = urlsplit(location).hostname or ""
+        if not (300 <= status < 400 and host.endswith(".cloudflareaccess.com")):
+            out.append(f("SEC-003", "ERROR", url, 0, f"did not redirect to Cloudflare Access sign-in (HTTP {status})"))
+    return out
+
+
+COMPOSE_NAME = re.compile(r"^(docker-)?compose([.-].*)?\.ya?ml$", re.I)
+LOCAL_BIND = re.compile(r"127\.0\.0\.1|localhost|\[?::1\]?:")
+
+
+def open_compose_ports(text):
+    """Line numbers of Compose ports that are published on every interface."""
+    found, ports_indent, item = [], None, None
+
+    def close(item):
+        if item and not LOCAL_BIND.search(item[1]):
+            found.append(item[0])
+
+    for n, raw in enumerate(text.splitlines(), 1):
+        line = strip_comment(raw).rstrip()
+        if not line.strip():
+            continue
+        indent = len(line) - len(line.lstrip())
+        is_item = line.lstrip().startswith("- ")
+        if ports_indent is not None and (indent > ports_indent or (indent == ports_indent and is_item)):
+            if is_item:
+                close(item)
+                item = (n, line)
+            elif item:
+                item = (item[0], item[1] + "\n" + line)
+            continue
+        close(item)
+        ports_indent, item = None, None
+        inline = re.match(r"\s*ports:\s*(\[.+\])?$", line)
+        if inline and inline.group(1):
+            for entry in inline.group(1)[1:-1].split(","):
+                close((n, entry))
+        elif inline:
+            ports_indent = indent
+    close(item)
+    return found
+
+
+def check_open_ports(files, root):
+    """SEC-004: services are reached through a tunnel, not a published port."""
+    out = []
+    for path in files:
+        if COMPOSE_NAME.match(path.name):
+            for n in open_compose_ports(read_text(path) or ""):
+                out.append(f("SEC-004", "WARN", path.relative_to(root), n, "port is published on every interface; remove it and use Cloudflare Tunnel, or bind it to 127.0.0.1"))
+    return out
+
+
+FORM = re.compile(r"<form\b(?![^>]*\bmethod=[\"']?(?:get|dialog)\b)(?![^>]*\brole=[\"']?search\b)", re.I)
+CAPTCHA = re.compile(r"turnstile|hcaptcha|recaptcha|friendly-?captcha|altcha", re.I)
+
+
+def check_form_captcha(code, root, app):
+    """SEC-005: forms open to the public need a captcha that the server verifies."""
+    if not app or app.get("access") == "cloudflare-access" or ("access" not in app and app.get("audience") == "internal"):
+        return []
+    first_form, has_captcha, has_turnstile, verifies = None, False, False, False
+    for path in code:
+        rel = path.relative_to(root)
+        text = read_text(path)
+        if not text or is_test_file(rel):
+            continue
+        form = FORM.search(text)
+        if form and not first_form:
+            first_form = (rel, text.count("\n", 0, form.start()) + 1)
+        has_captcha = has_captcha or bool(CAPTCHA.search(text))
+        has_turnstile = has_turnstile or "turnstile" in text.lower()
+        verifies = verifies or "siteverify" in text.lower()
+    if first_form and not has_captcha:
+        return [f("SEC-005", "WARN", first_form[0], first_form[1], "form without a captcha; add Cloudflare Turnstile and verify it on the server")]
+    if first_form and has_turnstile and not verifies:
+        return [f("SEC-005", "WARN", first_form[0], first_form[1], "Turnstile is used but no Siteverify call was found; the widget alone does not protect the form")]
+    return []
+
+
+def run_check(root, warn_only=False, strict=False, site_root=None, access_urls=()):
     root = Path(root).resolve()
     app_path = root / "app.yml"
     app = parse_yaml(app_path.read_text(encoding="utf-8")) if app_path.exists() else None
@@ -523,10 +673,13 @@ def run_check(root, warn_only=False, strict=False, site_root=None):
     findings = check_app_yml(root, app) + check_ai_files(root)
     if app and app.get("website") == "public" and site_root is not None:
         findings += check_public_site_output(root / site_root)
+    findings += check_public_site_source(code, root, app)
+    findings += check_access(app) + check_access_urls(access_urls)
+    findings += check_open_ports(files, root) + check_form_captcha(code, root, app)
     findings += scan_lines(code, root, CODE_EXT, FA_CDN, "UI-002", "ERROR", "Font Awesome loaded from a CDN; self-host only the icons used")
     findings += scan_lines(files, root, CODE_EXT | {".json", ".yml", ".yaml", ".py"}, NEG_TOGGLE, "UI-001", "WARN", "setting named as a negative (disable_/hide_); name it positively, on means enabled")
     own = tuple(d.strip().lower() for d in (app or {}).get("own_domains", "").split(",") if d.strip())
-    findings += check_placeholders(files, root, own) + check_secrets(files, root) + check_api(files, root, app, versions)
+    findings += check_placeholders(files, root, own) + check_secrets(files, root) + check_workflow_permissions(files, root) + check_api(files, root, app, versions)
 
     exceptions = app.get("exceptions", {}) if app and isinstance(app.get("exceptions"), dict) else {}
     findings = [x for x in findings if x[0] not in exceptions]
@@ -606,6 +759,7 @@ def main(argv=None):
     chk = sub.add_parser("check")
     chk.add_argument("--path", default=".")
     chk.add_argument("--site-root", type=Path, help="local rendered output directory for a website: public app")
+    chk.add_argument("--access-url", action="append", default=[], metavar="URL", help="confirm this address is behind Cloudflare Access (repeatable, makes a network request)")
     chk.add_argument("--warn-only", action="store_true", help="report but never fail (advisory rollout)")
     chk.add_argument("--strict", action="store_true", help="treat warnings as failures")
     syn = sub.add_parser("sync")
@@ -616,7 +770,7 @@ def main(argv=None):
     mig.add_argument("--path", default=".")
     args = parser.parse_args(argv)
     if args.cmd == "check":
-        return run_check(args.path, args.warn_only, args.strict, args.site_root)
+        return run_check(args.path, args.warn_only, args.strict, args.site_root, args.access_url)
     if args.cmd == "migrate-ai-rules":
         return migrate_ai_rules(args.path)
     return run_sync(args.path, args.standard_dir, args.init)
