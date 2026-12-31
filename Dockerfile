@@ -12,7 +12,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 COPY static ./static
-COPY .ghobs/VERSION ./.ghobs/VERSION
 
 # Run as non-root. Nothing in the app writes to disk.
 RUN useradd --system --no-create-home appuser

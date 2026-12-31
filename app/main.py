@@ -20,8 +20,7 @@ from app.api import router
 from app.scan import VERSION
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
-GHOBS_VERSION = (Path(__file__).resolve().parent.parent / ".ghobs" / "VERSION").read_text().strip() \
-    if (Path(__file__).resolve().parent.parent / ".ghobs" / "VERSION").exists() else "unknown"
+GHOBS_VERSION = "0.2.0"  # the build standard version named in AGENTS.md
 
 # Turnstile needs its script and frame. The Nonprofit Tools Hub embeds tools in an iframe.
 CSP = (
